@@ -11,7 +11,7 @@ const anybody = localFont({
   weight: "100 900",
   declarations: [{ prop: "font-stretch", value: "50% 150%" }],
   variable: "--font-anybody",
-  display: "swap",
+  display: "block",
 });
 
 export const metadata: Metadata = {
