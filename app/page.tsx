@@ -1,11 +1,6 @@
-import FormCreatePassword from "@/components/dashboard/form-create-password";
-import PasswordList from "@/components/dashboard/password-list";
+import { KeyBoard } from "@/components/key-board";
+import { KeyMachine } from "@/components/key-machine";
 
 export default function HomePage() {
-    return (
-        <div className="container mx-auto px-4">
-            <FormCreatePassword />
-            <PasswordList />
-        </div>
-    );
+    return <><KeyMachine /><KeyBoard /></>;
 }

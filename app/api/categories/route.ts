@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getPrisma } from "@/lib/prisma";
 import { getServerSession } from "@/lib/auth-server";
+import { LIMITS, isOptionalColor, isOptionalText, isText, readObject } from "@/lib/input";
 
 // GET /api/categories
 export async function GET() {
@@ -41,18 +42,17 @@ export async function POST(request: Request) {
             return NextResponse.json({ error: "No autorizado" }, { status: 401 });
         }
 
-        const body = await request.json();
-        const { name, description, color } = body;
+        const { name, description, color } = await readObject(request) ?? {};
 
-        if (!name?.trim()) {
-            return NextResponse.json({ error: "Nombre requerido" }, { status: 400 });
+        if (!isText(name, LIMITS.name) || !isOptionalText(description, LIMITS.description) || !isOptionalColor(color)) {
+            return NextResponse.json({ error: "Nombre requerido o datos demasiado largos" }, { status: 400 });
         }
 
         const category = await prisma.category.create({
             data: {
                 name: name.trim(),
                 description: description?.trim() || null,
-                color: color || "#6366f1",
+                color: color || "#2f5363",
                 userId: session.user.id,
             },
         });

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getPrisma } from "@/lib/prisma";
 import { encryptPassword, decryptPassword } from "@/lib/cripto";
 import { getServerSession } from "@/lib/auth-server";
+import { LIMITS, isText } from "@/lib/input";
 
 interface RouteParams {
     params: Promise<{ id: string }>;
@@ -79,13 +80,13 @@ export async function PUT(request: Request, { params }: RouteParams) {
             hasNumbers?: boolean; hasSymbols?: boolean;
         } = {};
         if ('title' in body) {
-            if (typeof body.title !== 'string' || !body.title) {
+            if (!isText(body.title, LIMITS.title)) {
                 return NextResponse.json({ error: 'Título inválido' }, { status: 400 });
             }
             updateData.title = body.title;
         }
         if ('password' in body) {
-            if (typeof body.password !== 'string' || !body.password) {
+            if (!isText(body.password, LIMITS.password)) {
                 return NextResponse.json({ error: 'Contraseña inválida' }, { status: 400 });
             }
             updateData.encryptedPassword = await encryptPassword(body.password, session.user.id, id);
@@ -106,7 +107,7 @@ export async function PUT(request: Request, { params }: RouteParams) {
             updateData.categoryId = body.categoryId;
         }
         if ('length' in body) {
-            if (!Number.isInteger(body.length) || body.length < 1) {
+            if (!Number.isInteger(body.length) || body.length < 1 || body.length > LIMITS.password) {
                 return NextResponse.json({ error: 'Longitud inválida' }, { status: 400 });
             }
             updateData.length = body.length;

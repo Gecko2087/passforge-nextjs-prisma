@@ -23,14 +23,16 @@ async function load(relative, { authenticated = true, ownsPassword = true, ownsC
     password: {
       findFirst: async input => { reads.push(input); return ownsPassword ? { id: 'vault-entry', userId: 'owner' } : null; },
       update: async input => { writes.push(input); return input.data; },
+      create: async input => { writes.push(input); return input.data; },
     },
     category: {
       findFirst: async input => { reads.push(input); return ownsCategory ? { id: 'category', userId: 'owner' } : null; },
       findMany: async input => { reads.push(input); return []; },
       create: async input => { writes.push(input); return input.data; },
+      update: async input => { writes.push(input); return input.data; },
     },
   };
-  const context = vm.createContext({ console: { error() {} } }, {
+  const context = vm.createContext({ console: { error() {} }, crypto: globalThis.crypto }, {
     codeGeneration: { strings: false, wasm: false },
   });
   const modules = {
@@ -40,6 +42,7 @@ async function load(relative, { authenticated = true, ownsPassword = true, ownsC
       encryptPassword: async value => 'encrypted:' + value,
       decryptPassword: async value => value,
     },
+    '@/lib/input': await inputModule(),
     '@/lib/auth-server': { getServerSession: async () => session },
   };
   const candidate = new vm.SourceTextModule(code, { context,
@@ -55,6 +58,11 @@ async function load(relative, { authenticated = true, ownsPassword = true, ownsC
   await candidate.evaluate({ timeout: 1000 });
   retainedModules.push(candidate);
   return { handlers: candidate.namespace, writes, reads };
+}
+async function inputModule() {
+  const source = await readFile(new URL('../lib/input.ts', import.meta.url), 'utf8');
+  const { outputText } = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 } });
+  return { ...await import('data:text/javascript;base64,' + Buffer.from(outputText).toString('base64')) };
 }
 const params = { params: Promise.resolve({ id: 'vault-entry' }) };
 const request = body => ({ json: async () => body });
@@ -119,4 +127,28 @@ test('existing creation contract remains valid for long titles and whitespace', 
   const title = '  ' + 'a'.repeat(121) + '  ';
   assert.equal((await route.handlers.PUT(request({ title, password: 'a'.repeat(1025), length: 1025 }), params)).status, 200);
   assert.equal(route.writes[0].data.title, title);
+});
+test('creation rejects oversized, mistyped and missing values before writing', async () => {
+  for (const body of [
+    { title: 'a'.repeat(201), password: 'x' }, { title: 'Demo', password: 'x'.repeat(4097) },
+    { title: { set: 'x' }, password: 'x' }, { title: 'Demo', password: ['x'] }, { title: 'Demo', password: 'x', length: 1.5 },
+    { title: 'Demo', password: 'x', hasSymbols: 'yes' }, { title: 'Demo', password: 'x', categoryId: { not: '' } }, null, [],
+  ]) {
+    const route = await load('app/api/passwords/route.ts');
+    assert.equal((await route.handlers.POST(request(body))).status, 400);
+    assert.equal(route.writes.length, 0);
+  }
+  const route = await load('app/api/passwords/route.ts');
+  assert.equal((await route.handlers.POST(request({ title: 'Demo', password: 'test-only' }))).status, 201);
+});
+test('categories reject oversized text and invalid colors on create and update', async () => {
+  for (const body of [{ name: 'a'.repeat(81) }, { name: 7 }, { name: 'Demo', color: 'red;}' }, { name: 'Demo', description: 'a'.repeat(501) }, null]) {
+    const list = await load('app/api/categories/route.ts');
+    assert.equal((await list.handlers.POST(request(body))).status, 400);
+    const item = await load('app/api/categories/[id]/route.ts');
+    assert.equal((await item.handlers.PUT(request(body), params)).status, 400);
+    assert.equal(list.writes.length + item.writes.length, 0);
+  }
+  const item = await load('app/api/categories/[id]/route.ts');
+  assert.equal((await item.handlers.PUT(request({ color: '#112233' }), params)).status, 200);
 });

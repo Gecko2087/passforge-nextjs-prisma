@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getPrisma } from "@/lib/prisma";
 import { getServerSession } from "@/lib/auth-server";
+import { LIMITS, isOptionalColor, isOptionalText, isText, readObject } from "@/lib/input";
 
 interface RouteParams {
     params: Promise<{ id: string }>;
@@ -47,7 +48,11 @@ export async function PUT(request: Request, { params }: RouteParams) {
         }
 
         const { id } = await params;
-        const body = await request.json();
+        const body = await readObject(request);
+        if (!body || ("name" in body && !isText(body.name, LIMITS.name)) ||
+            !isOptionalText(body.description, LIMITS.description) || !isOptionalColor(body.color)) {
+            return NextResponse.json({ error: "Datos inválidos o demasiado largos" }, { status: 400 });
+        }
 
         const existing = await prisma.category.findFirst({
             where: { id, userId: session.user.id },
@@ -57,7 +62,7 @@ export async function PUT(request: Request, { params }: RouteParams) {
             return NextResponse.json({ error: "Categoría no encontrada" }, { status: 404 });
         }
 
-        const { name, description, color } = body;
+        const { name, description, color } = body as { name?: string; description?: string | null; color?: string | null };
 
         const updated = await prisma.category.update({
             where: { id },

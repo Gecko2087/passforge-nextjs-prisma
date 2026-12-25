@@ -2,6 +2,7 @@ import { NextResponse, NextRequest } from "next/server";
 import { getPrisma } from "@/lib/prisma";
 import { encryptPassword } from "@/lib/cripto";
 import { getServerSession } from "@/lib/auth-server";
+import { LIMITS, isOptionalFlag, isText, readObject } from "@/lib/input";
 
 // GET /api/passwords - Obtener contraseñas del usuario autenticado
 export async function GET(request: NextRequest) {
@@ -72,7 +73,10 @@ export async function POST(request: Request) {
             );
         }
 
-        const body = await request.json();
+        const body = await readObject(request);
+        if (!body) {
+            return NextResponse.json({ error: "Datos inválidos" }, { status: 400 });
+        }
         const { title, password, length, hasUppercase, hasLowercase, hasNumbers, hasSymbols, categoryId } = body;
 
         if (!title || !password) {
@@ -80,6 +84,14 @@ export async function POST(request: Request) {
                 { error: "Título y contraseña son requeridos" },
                 { status: 400 }
             );
+        }
+
+        if (!isText(title, LIMITS.title) || !isText(password, LIMITS.password) ||
+            (length != null && (typeof length !== "number" || !Number.isInteger(length) || length < 1 || length > LIMITS.password)) ||
+            (categoryId != null && typeof categoryId !== "string") ||
+            !isOptionalFlag(hasUppercase) || !isOptionalFlag(hasLowercase) ||
+            !isOptionalFlag(hasNumbers) || !isOptionalFlag(hasSymbols)) {
+            return NextResponse.json({ error: "Datos inválidos o demasiado largos" }, { status: 400 });
         }
 
         if (categoryId) {
