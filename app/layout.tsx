@@ -6,11 +6,11 @@ import { Footer, Navbar } from "@/components/navbar";
 import { Toaster } from "@/components/ui/sonner";
 import QueryProvider from "./query-provider";
 
-const anybody = localFont({
-  src: "./fonts/anybody-latin-standard-normal.woff2",
+const saira = localFont({
+  src: "./fonts/saira-latin-standard-normal.woff2",
   weight: "100 900",
-  declarations: [{ prop: "font-stretch", value: "50% 150%" }],
-  variable: "--font-anybody",
+  declarations: [{ prop: "font-stretch", value: "50% 125%" }],
+  variable: "--font-saira",
   display: "block",
 });
 
@@ -20,7 +20,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="es" className={anybody.variable} suppressHydrationWarning>
+    <html lang="es" className={saira.variable} suppressHydrationWarning>
       <body>
         <ThemeProvider>
           <QueryProvider>
